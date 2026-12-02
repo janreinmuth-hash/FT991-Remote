@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>FT-991 Steuerung</title>
+  <link rel="stylesheet" href="css/app.css?v=mode">
+</head>
+<body>
+  <header class="top">
+    <div class="conn">
+      <select id="baud" aria-label="Baudrate"></select>
+      <span class="cat-lamp tx" id="cat-tx" title="CAT-Daten gesendet" aria-label="CAT-Daten gesendet"><i aria-hidden="true"></i><span>TX</span></span>
+      <span class="cat-lamp rx" id="cat-rx" title="CAT-Daten empfangen" aria-label="CAT-Daten empfangen"><i aria-hidden="true"></i><span>RX</span></span>
+      <button id="connect" class="primary" type="button">Verbinden</button>
+      <button id="disconnect" type="button" disabled>Trennen</button>
+      <span id="link-port" class="link-port" hidden></span>
+      <button id="reconnect" class="ghost" type="button" hidden>Freigegebenen Port öffnen</button>
+    </div>
+    <div class="brand">
+      <h1>YAESU FT 991&nbsp;&nbsp;WEB KONSOLE&nbsp;&nbsp;<span><time id="utc" class="utc">00:00:00</time> UTC</span></h1>
+    </div>
+    <p id="status" class="status" role="status" hidden></p>
+    <button id="lang" class="lang" type="button" data-i18n-skip>English</button>
+  </header>
+
+  <p id="banner" class="banner" hidden></p>
+
+  <section class="desk" aria-label="Geräteleiste">
+    <div class="analog" id="analog">
+      <p id="meter-readout" class="meter-readout">—</p>
+    </div>
+  </section>
+
+  <nav class="views" aria-label="Bereiche">
+    <button id="view-radio" type="button" aria-pressed="true">Funkgerät</button>
+    <button id="view-ft8" type="button" aria-pressed="false">FT8</button>
+    <button id="view-jtty" type="button" aria-pressed="false">JTTY</button>
+    <button id="view-rtty" type="button" aria-pressed="false">RTTY</button>
+    <button id="view-wspr" type="button" aria-pressed="false">WSPR</button>
+    <button id="view-cw" type="button" aria-pressed="false">CW</button>
+    <button id="view-eq" type="button" aria-pressed="false">Equalizer</button>
+    <button id="view-audio" type="button" aria-pressed="false">Audio</button>
+  </nav>
+
+  <main id="radio-view" class="layout">
+    <section class="panel">
+      <fieldset id="vfo-fields" disabled>
+        <div class="vfo-head">
+          <span id="vfo-a-tag" class="tag">VFO A</span>
+          <div class="pills">
+            <button id="pill-vfo" type="button">VFO-A</button>
+            <button id="pill-mode" type="button">—</button>
+            <button id="pill-agc" type="button" aria-pressed="false">AUTO</button>
+            <button id="pill-pre" type="button" aria-pressed="false">PRE</button>
+            <button id="pill-att" type="button" aria-pressed="false">ATT</button>
+            <button id="pill-atu" type="button" aria-pressed="false">ATU</button>
+            <span id="pill-shift" class="shift-pill" hidden>−600 kHz</span>
+          </div>
+          <div class="desk-icons">
+            <span id="link-lamp" class="lamp" title="CAT-Verbindung">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7v4M16 7v4M7 11h10v3a5 5 0 0 1-10 0v-3zM12 19v3M9 22h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            </span>
+            <span class="lamp" title="Pfeiltasten stimmen die Frequenz">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7 10h2M7 14h.1M11 14h2M15 14h2M11 10h.1M15 10h2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            </span>
+            <span id="tx-lamp" class="lamp" title="Sender">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h10M14 7l6 5-6 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <span id="desk-band" class="dx">DX</span>
+          </div>
+          <span id="vfo-meta" class="meta">Bereit</span>
+        </div>
+        <div class="freq-line">
+          <button id="freq" class="freq" type="button" aria-live="polite">–.–––.–––</button>
+          <span id="freq-mode" class="freq-mode" aria-label="Betriebsart">—</span>
+        </div>
+        <p class="freq-unit">MHz</p>
+
+        <form id="freq-form" class="freq-form">
+          <label class="grow">
+            <span class="sr">Frequenz für VFO A</span>
+            <input id="freq-input" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="14.074 oder 14074">
+          </label>
+          <button class="primary" type="submit">Setzen</button>
+        </form>
+
+        <div id="jumps" class="jumps"></div>
+
+        <div class="tune-row">
+          <label class="field step-field">
+            <span>Schritt für Pfeiltasten</span>
+            <select id="step"></select>
+          </label>
+          <div class="repeater" role="group" aria-label="Relais">
+            <button id="shift-2m" type="button" aria-pressed="false" title="Sendefrequenz 600 kHz unter der Relais-Ausgabe, 144 bis 146 MHz.">−600 kHz</button>
+            <button id="shift-70" type="button" aria-pressed="false" title="Sendefrequenz 7,6 MHz unter der Relais-Ausgabe, 430 bis 440 MHz.">−7,6 MHz</button>
+            <button id="tone-call" type="button" aria-pressed="false" title="3 Sekunden senden und einen 1750-Hz-Ton übertragen.">1750 Hz Call</button>
+          </div>
+        </div>
+
+        <h2>Band</h2>
+        <div id="bands" class="chips"></div>
+
+        <h2>Betriebsart</h2>
+        <div id="modes" class="chips"></div>
+
+        <div class="vfo-b">
+          <div class="vfo-head">
+            <span id="vfo-b-tag" class="tag">VFO B</span>
+            <span id="vfo-b-mode" class="meta"></span>
+          </div>
+          <p id="freq-b" class="freq-b">–.–––.–––</p>
+          <form id="freq-b-form" class="freq-form">
+            <label class="grow">
+              <span class="sr">Frequenz für VFO B</span>
+              <input id="freq-b-input" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="Frequenz VFO B">
+            </label>
+            <button type="submit">Setzen</button>
+          </form>
+          <div class="row">
+            <button id="split" type="button" aria-pressed="false">Split</button>
+            <button id="swap" type="button">A/B tauschen</button>
+            <button id="copy-ab" type="button">A nach B</button>
+            <button id="copy-ba" type="button">B nach A</button>
+          </div>
+        </div>
+      </fieldset>
+    </section>
+
+    <section class="panel">
+      <fieldset id="ops" disabled>
+        <button id="ptt" class="ptt" type="button">Senden</button>
+        <label class="latch">
+          <input id="latch" type="checkbox">
+          PTT einrasten
+        </label>
+        <p class="hint">Ohne Haken nur senden, solange die Taste gedrückt ist. Escape beendet das Senden.</p>
+
+        <label class="slider">
+          <span>Sendeleistung <strong id="power-value">5 W</strong></span>
+          <input id="power" type="range" min="5" max="100" step="1" value="5">
+        </label>
+        <div id="power-presets" class="chips"></div>
+
+        <label class="slider">
+          <span>NF-Verstärkung <strong id="af-value">0</strong></span>
+          <input id="af" type="range" min="0" max="255" step="1" value="0">
+        </label>
+        <label class="slider">
+          <span>HF-Verstärkung <strong id="rf-value">0</strong></span>
+          <input id="rf" type="range" min="0" max="255" step="1" value="0">
+        </label>
+        <label class="slider">
+          <span>Rauschsperre <strong id="sql-value">0</strong></span>
+          <input id="sql" type="range" min="0" max="100" step="1" value="0">
+        </label>
+
+        <h2>Empfang</h2>
+        <div id="preamp" class="chips"></div>
+        <div class="row">
+          <button id="att" type="button" aria-pressed="false">Abschwächer</button>
+          <button id="nr" type="button" aria-pressed="false">Rauschminderung</button>
+          <button id="lock" type="button" aria-pressed="false">Dial-Lock</button>
+          <button id="tune" type="button">Tuner</button>
+        </div>
+      </fieldset>
+    </section>
+
+    <section class="panel memory">
+      <fieldset id="memory-fields" disabled>
+        <h2>Speicher</h2>
+        <div class="freq-form">
+          <label class="field memory-channel">
+            <span>Kanal</span>
+            <input id="memory-channel" inputmode="numeric" autocomplete="off" spellcheck="false" value="1">
+          </label>
+          <button id="memory-read" type="button">Memory Read</button>
+          <button id="memory-write" type="button">Memory Write</button>
+        </div>
+        <div id="memory-list" class="memory-list" role="listbox" aria-label="Speicherkanäle"></div>
+        <p id="memory-note" class="hint">Kanal 1 bis 117. Memory Read liest zehn Kanäle ins Fenster. Ein Klick übernimmt den Kanal auf VFO A. Memory Write sichert Frequenz und Betriebsart von VFO A.</p>
+      </fieldset>
+    </section>
+
+    <section class="panel voice" id="voice">
+      <h2>Gespräch</h2>
+      <p class="hint">Hören und sprechen über den Computer. Der Empfang des FT-991 kommt am USB-Eingang an, das Mikrofon geht mit der Sendetaste an den USB-Ausgang. Dafür steht das Gerät auf DATA-USB.</p>
+      <div class="voice-grid">
+        <label>Mikrofon
+          <select id="voice-mic"></select>
+        </label>
+        <label>Hören auf
+          <select id="voice-hear"></select>
+        </label>
+        <label>Funk empfangen
+          <select id="voice-rx"></select>
+        </label>
+        <label>Funk senden
+          <select id="voice-tx"></select>
+        </label>
+      </div>
+      <label class="slider">
+        <span>Mikrofonpegel <strong id="voice-gain-value">50 %</strong></span>
+        <input id="voice-gain" type="range" min="1" max="100" step="1" value="50">
+      </label>
+      <div class="row">
+        <button id="voice-devices" type="button">Audiogeräte laden</button>
+        <button id="voice-toggle" class="primary" type="button" aria-pressed="false">Gespräch ein</button>
+      </div>
+      <p id="voice-note" class="hint">Gespräch aus. Zuerst Audiogeräte laden, dann Gespräch ein. Die Sendetaste tastet das Funkgerät.</p>
+    </section>
+
+    <section class="panel scope" id="scope">
+      <div class="scope-screen">
+        <div class="scope-readout">
+          <strong id="scope-vfo">VFO-A –.–––.–––</strong>
+          <span id="scope-mode">—</span>
+          <span id="scope-vfob">VFO-B –.–––.–––</span>
+        </div>
+        <div class="scope-view">
+          <canvas id="scope-spec" aria-label="Spektrum der USB-Audio-Leitung"></canvas>
+          <canvas id="scope-fall" hidden aria-hidden="true"></canvas>
+          <div class="scope-legend">
+            <span id="scope-center-label">CENTER</span>
+            <span id="scope-speed-label">FAST</span>
+            <span id="scope-span-label">SPAN 3 kHz</span>
+          </div>
+        </div>
+      </div>
+      <div class="scope-keys">
+        <button id="scope-run" type="button" aria-pressed="false">SCOPE</button>
+        <button id="scope-center" type="button" aria-pressed="true">CENTER</button>
+        <button id="scope-3dss" type="button" aria-pressed="false">3DSS</button>
+        <button id="scope-multi" type="button">MULTI</button>
+        <button id="scope-expand" type="button" aria-pressed="false">EXPAND</button>
+        <button id="scope-span" type="button">SPAN</button>
+        <button id="scope-speed" type="button">SPEED</button>
+      </div>
+      <p id="scope-note" class="hint">Das S-Meter läuft über CAT. SCOPE zeigt das Spektrum der USB-Audio-Leitung. Das 500-kHz-Scope im Display sendet der FT-991 nicht an den Rechner.</p>
+    </section>
+  </main>
+
+  <section id="ft8-view" class="ft8" hidden>
+    <div class="panel">
+      <h2>USB-Audio</h2>
+      <p class="hint">Der Reiter FT8 lädt das Preset, sobald CAT verbunden ist: DATA-USB, Menü 062 OTHERS, 070 REAR, 072 USB. 064 und 065 bleiben, damit die Wählfrequenz die FT8-Basis ist. Die Windows-Lautstärke „USB Audio CODEC“ ist der Sendepegel: ALC nur kurz. Die Windows-Uhr sollte auf unter eine Sekunde genau sein.</p>
+      <div class="ft8-fields">
+        <label>Eingang
+          <select id="ft8-in"></select>
+        </label>
+        <label>Ausgang
+          <select id="ft8-out"></select>
+        </label>
+        <button id="ft8-devices" type="button">Audiogeräte laden</button>
+        <button id="ft8-rx" class="primary" type="button">Empfang starten</button>
+        <button id="ft8-prepare" type="button">Preset laden</button>
+      </div>
+      <div class="level" title="Eingangspegel"><span id="ft8-level"></span></div>
+      <p id="ft8-rx-status" class="hint">Empfang aus.</p>
+    </div>
+
+    <div class="ft8-band">
+      <div class="panel ft8-fall">
+        <div class="ft8-slotline">
+          <strong id="ft8-utc">UTC --:--:--</strong>
+          <span id="ft8-phase">Durchgang</span>
+        </div>
+        <div class="slotbar" aria-hidden="true"><span id="ft8-slotbar"></span></div>
+        <div class="ft8-scale" aria-hidden="true">
+          <i></i>
+          <span style="left:0%">0 Hz</span>
+          <span style="left:16.67%">500</span>
+          <span style="left:33.33%">1000</span>
+          <span style="left:50%">1500</span>
+          <span style="left:66.67%">2000</span>
+          <span style="left:83.33%">2500</span>
+          <span style="left:100%">3000</span>
+        </div>
+        <canvas id="ft8-water" width="480" height="420" aria-label="Wasserfall 0 bis 3000 Hz"></canvas>
+        <div id="ft8-dials" class="chips"></div>
+      </div>
+      <div class="panel ft8-board">
+        <div class="ft8-board-head">
+          <span id="ft8-offset">Versatz —</span>
+          <span>Locator <strong id="ft8-mygrid">—</strong></span>
+          <span id="ft8-decode-ms">Dekodieren —</span>
+          <span id="ft8-board-utc">UTC --:--:--</span>
+          <button id="ft8-cq-only" type="button" aria-pressed="false" title="Nur Stationen anzeigen, die CQ rufen">Nur CQ</button>
+        </div>
+        <div class="ft8-cols" aria-hidden="true">
+          <span>S</span>
+          <span>dB</span>
+          <span>Δt</span>
+          <span>Hz</span>
+          <span id="ft8-count">Meldung</span>
+        </div>
+        <div id="ft8-lands" class="ft8-lands" hidden aria-label="Empfangene Länder"></div>
+        <div id="ft8-log" class="ft8-log">
+          <p class="hint">Noch keine Meldungen.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="ft8-chat-head">
+        <h2 id="ft8-chat-title" data-i18n="ft8.chat">Gespräch</h2>
+        <button id="ft8-chat-start" class="primary" type="button">Gespräch starten</button>
+      </div>
+      <p id="ft8-chat-with" class="hint">Auto-QSO: eine CQ-Zeile anklicken, oder selbst CQ rufen. Das Gespräch läuft bis 73 von allein, immer im Wechsel mit der Gegenstation.</p>
+      <div id="ft8-chat" class="ft8-chat" aria-live="polite"></div>
+      <form id="ft8-free-form" class="ft8-free">
+        <label class="grow">Kurztext
+          <input id="ft8-free" maxlength="13" autocomplete="off" spellcheck="false" placeholder="TNX 73, max. 13">
+        </label>
+        <button type="submit">Einreihen</button>
+      </form>
+    </div>
+
+    <form id="ft8-tx" class="panel">
+      <h2>Senden</h2>
+      <div class="ft8-fields">
+        <label>Rufzeichen
+          <input id="ft8-call" maxlength="11" autocomplete="off" spellcheck="false" placeholder="DL1ABC">
+        </label>
+        <label>Locator
+          <input id="ft8-grid" maxlength="4" autocomplete="off" spellcheck="false" placeholder="JO62">
+        </label>
+        <label>Ton
+          <input id="ft8-af" type="number" min="300" max="2700" step="1" value="1500">
+        </label>
+        <label>Tiefe
+          <select id="ft8-depth">
+            <option value="1">schnell</option>
+            <option value="2" selected>normal</option>
+            <option value="3">tief</option>
+          </select>
+        </label>
+      </div>
+      <label class="slider">
+        <span>Tonpegel <strong id="ft8-gain-value">40 %</strong></span>
+        <input id="ft8-gain" type="range" min="1" max="100" step="1" value="40">
+      </label>
+      <label class="grow">Meldung
+        <input id="ft8-msg" maxlength="40" autocomplete="off" spellcheck="false" placeholder="CQ DL1ABC JO62">
+      </label>
+      <label class="latch">
+        <input id="ft8-auto" type="checkbox" checked>
+        Auto-QSO
+      </label>
+      <label class="latch">
+        <input id="ft8-hold" type="checkbox">
+        Tonfrequenz halten
+      </label>
+      <div class="row">
+        <button id="ft8-cq" type="button">CQ</button>
+        <button id="ft8-arm" class="primary" type="button">Senden ein</button>
+        <button id="ft8-stop" type="button" hidden>Senden aus</button>
+      </div>
+      <p id="ft8-tx-status" class="hint">Senden aus. Mit Auto-QSO startet ein Klick auf CQ das Gespräch. Eigenes CQ über „Senden ein“: wer antwortet, wird automatisch weitergeführt.</p>
+    </form>
+  </section>
+
+  <section id="jtty-view" class="ft8" hidden>
+    <div class="panel">
+      <h2>JTTY</h2>
+      <p class="hint">4-GFSK, 31,25 Baud, etwa 127 Hz breit, ohne Zeitraster. Ein Rahmen dauert 1,888 Sekunden und trägt fünf Zeichen oder eine Contest-Meldung. Das Funkgerät geht auf DATA-USB, Menü 062 OTHERS, 070 REAR und 072 USB. Die Windows-Lautstärke „USB Audio CODEC“ ist der Sendepegel: ALC bleibt auf null. Weitere Zeichen können während des Sendens angehängt werden. Nach 60 Sekunden geht der Sender aus.</p>
+      <div class="ft8-fields">
+        <label>Eingang
+          <select id="jtty-in"></select>
+        </label>
+        <label>Ausgang
+          <select id="jtty-out"></select>
+        </label>
+        <label>Ton
+          <input id="jtty-af" type="number" min="300" max="2500" step="1" value="1500">
+        </label>
+        <button id="jtty-devices" type="button">Audiogeräte laden</button>
+        <button id="jtty-rx" class="primary" type="button">Empfang starten</button>
+        <button id="jtty-prepare" type="button">Preset laden</button>
+      </div>
+      <div class="level" title="Eingangspegel"><span id="jtty-level"></span></div>
+      <p id="jtty-rx-status" class="hint">Empfang aus.</p>
+      <canvas id="jtty-water" width="640" height="120" aria-label="Wasserfall 0 bis 3000 Hz"></canvas>
+      <div id="jtty-dials" class="chips"></div>
+    </div>
+    <div class="panel">
+      <h2>Empfang</h2>
+      <div id="jtty-log" class="rtty-term" aria-live="polite">
+        <p class="hint">Noch keine Meldungen.</p>
+      </div>
+      <form id="jtty-tx">
+        <div class="ft8-fields">
+          <label>Rufzeichen
+            <input id="jtty-call" maxlength="11" autocomplete="off" spellcheck="false" placeholder="DL1ABC">
+          </label>
+          <label>Gegenstation
+            <input id="jtty-dx" maxlength="11" autocomplete="off" spellcheck="false" placeholder="Gegenstation">
+          </label>
+          <label>Austausch
+            <input id="jtty-exch" maxlength="12" autocomplete="off" spellcheck="false" value="599 001">
+          </label>
+        </div>
+        <div id="jtty-macros" class="row"></div>
+        <label class="grow">Senden
+          <textarea id="jtty-text" rows="3" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Text, bis zu 80 Zeichen"></textarea>
+        </label>
+        <label class="slider">
+          <span>Tonpegel <strong id="jtty-gain-value">40 %</strong></span>
+          <input id="jtty-gain" type="range" min="1" max="100" step="1" value="40">
+        </label>
+        <div class="row">
+          <button id="jtty-send" class="primary" type="submit">Senden</button>
+          <button id="jtty-stop" type="button" hidden>Stopp</button>
+          <button id="jtty-adif" type="button">ADIF speichern</button>
+        </div>
+        <p id="jtty-tx-status" class="hint">Senden aus. Escape bricht ab.</p>
+      </form>
+    </div>
+  </section>
+
+  <section id="rtty-view" class="ft8" hidden>
+    <div class="panel">
+      <h2>RTTY</h2>
+      <p class="hint">45,45 Baud, 170 Hz Versatz, Mark 2125 Hz und Space 2295 Hz. Das Funkgerät geht auf DATA-LSB, Menü 062 OTHERS, 070 REAR und 072 USB, damit der Ton über die USB-Soundkarte läuft. Die Wählfrequenz liegt beim Mark-Ton 2125 Hz über der RTTY-Frequenz. Die Windows-Lautstärke „USB Audio CODEC“ ist der Sendepegel: ALC nur kurz.</p>
+      <div class="ft8-fields">
+        <label>Eingang
+          <select id="rtty-in"></select>
+        </label>
+        <label>Ausgang
+          <select id="rtty-out"></select>
+        </label>
+        <label>Baud
+          <select id="rtty-baud">
+            <option value="45.45" selected>45,45</option>
+            <option value="50">50</option>
+            <option value="75">75</option>
+          </select>
+        </label>
+        <button id="rtty-devices" type="button">Audiogeräte laden</button>
+        <button id="rtty-rx" class="primary" type="button">Empfang starten</button>
+        <button id="rtty-prepare" type="button">Preset laden</button>
+      </div>
+      <label class="latch">
+        <input id="rtty-rev" type="checkbox">
+        Töne tauschen
+      </label>
+      <label class="latch">
+        <input id="rtty-usos" type="checkbox" checked>
+        Nach Leerzeichen auf Buchstaben
+      </label>
+      <div class="level" title="Eingangspegel"><span id="rtty-level"></span></div>
+      <p id="rtty-rx-status" class="hint">Empfang aus.</p>
+      <canvas id="rtty-water" width="640" height="120" aria-label="RTTY-Spektrum 0 bis 3000 Hz"></canvas>
+      <div id="rtty-dials" class="chips"></div>
+    </div>
+    <div class="panel">
+      <h2>Empfang</h2>
+      <div id="rtty-log" class="rtty-term" aria-live="polite"></div>
+      <form id="rtty-tx">
+        <label class="grow">Senden
+          <textarea id="rtty-text" rows="4" maxlength="400" autocomplete="off" spellcheck="false" placeholder="Text, der als Baudot gesendet wird"></textarea>
+        </label>
+        <label class="slider">
+          <span>Tonpegel <strong id="rtty-gain-value">40 %</strong></span>
+          <input id="rtty-gain" type="range" min="1" max="100" step="1" value="40">
+        </label>
+        <div class="row">
+          <button id="rtty-ry" type="button">RY</button>
+          <button id="rtty-cq" type="button">CQ</button>
+          <button id="rtty-send" class="primary" type="submit">Senden</button>
+          <button id="rtty-stop" type="button" hidden>Stopp</button>
+        </div>
+        <p id="rtty-tx-status" class="hint">Senden aus. Escape bricht ab.</p>
+      </form>
+    </div>
+  </section>
+
+  <section id="wspr-view" class="ft8" hidden>
+    <div class="panel">
+      <h2>WSPR</h2>
+      <p class="hint">Zwei-Minuten-Durchgänge, Vierfrequenz-Umtastung, Ton zwischen 1400 und 1600 Hz über der Wählfrequenz. Das Funkgerät geht auf DATA-USB, Menü 062 OTHERS, 070 REAR und 072 USB. 064 und 065 bleiben. Die Windows-Uhr sollte auf etwa eine Sekunde genau sein. Die Windows-Lautstärke „USB Audio CODEC“ ist der Sendepegel: ALC nur kurz. Die Leistungsstufe in der Meldung muss zur echten Sendeleistung passen.</p>
+      <div class="ft8-fields">
+        <label>Eingang
+          <select id="wspr-in"></select>
+        </label>
+        <label>Ausgang
+          <select id="wspr-out"></select>
+        </label>
+        <button id="wspr-devices" type="button">Audiogeräte laden</button>
+        <button id="wspr-rx" class="primary" type="button">Empfang starten</button>
+        <button id="wspr-prepare" type="button">Preset laden</button>
+      </div>
+      <p id="wspr-clock" class="hint">Nächster Durchgang —</p>
+      <p id="wspr-rx-status" class="hint">Empfang aus.</p>
+      <div id="wspr-dials" class="chips"></div>
+    </div>
+    <form id="wspr-form" class="panel">
+      <h2>Senden</h2>
+      <div class="ft8-fields">
+        <label>Rufzeichen
+          <input id="wspr-call" maxlength="6" autocomplete="off" spellcheck="false" placeholder="Rufzeichen">
+        </label>
+        <label>Locator
+          <input id="wspr-grid" maxlength="4" autocomplete="off" spellcheck="false" placeholder="JO62">
+        </label>
+        <label>Leistung
+          <select id="wspr-dbm">
+            <option value="23">23 dBm · 0,2 W</option>
+            <option value="27">27 dBm · 0,5 W</option>
+            <option value="30">30 dBm · 1 W</option>
+            <option value="33">33 dBm · 2 W</option>
+            <option value="37" selected>37 dBm · 5 W</option>
+            <option value="40">40 dBm · 10 W</option>
+            <option value="43">43 dBm · 20 W</option>
+            <option value="47">47 dBm · 50 W</option>
+            <option value="50">50 dBm · 100 W</option>
+          </select>
+        </label>
+        <label>Anteil
+          <select id="wspr-duty">
+            <option value="5" selected>20 %</option>
+            <option value="2">50 %</option>
+            <option value="1">100 %</option>
+          </select>
+        </label>
+        <label>Ton Hz
+          <input id="wspr-af" type="number" min="1400" max="1600" step="0.1" value="1500">
+        </label>
+        <button id="wspr-random" type="button">Zufallston</button>
+      </div>
+      <label class="slider">
+        <span>Tonpegel <strong id="wspr-gain-value">40 %</strong></span>
+        <input id="wspr-gain" type="range" min="1" max="100" step="1" value="40">
+      </label>
+      <div class="row">
+        <button id="wspr-send" class="primary" type="submit">Senden ein</button>
+        <button id="wspr-stop" type="button" hidden>Senden aus</button>
+      </div>
+      <p id="wspr-tx-status" class="hint">Senden aus. Escape bricht ab. 20 % sendet etwa jeden fünften Durchgang.</p>
+    </form>
+    <div class="panel">
+      <h2>Empfang</h2>
+      <div id="wspr-log" class="wspr-log">
+        <p class="hint">Noch keine Meldungen.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="cw-view" class="ft8" hidden>
+    <div class="panel">
+      <h2>CW</h2>
+      <p class="hint">Der Empfang schreibt den Morse-Ton von der USB-Soundkarte als Text. Die WpM-Vorgabe folgt dem Tempo des empfangenen Signals; eine eigene Zahl setzt nur den Startwert. Das Senden stellt CW ein, schaltet den Keyer und Break-in und gibt die Meldung über den Speicher 1 aus. Die Tonhöhe hier und im Funkgerät sollen übereinstimmen, Vorgabe 700 Hz. Escape bricht ab.</p>
+      <div class="ft8-fields">
+        <label>Eingang
+          <select id="cw-in"></select>
+        </label>
+        <label>WpM
+          <input id="cw-wpm" type="number" min="5" max="40" step="1" value="20" title="Folgt dem Tempo des empfangenen Signals. Eine eigene Zahl setzt den Startwert.">
+        </label>
+        <label>Tonhöhe Hz
+          <input id="cw-pitch" type="number" min="400" max="1000" step="10" value="700">
+        </label>
+        <button id="cw-devices" type="button">Audiogeräte laden</button>
+        <button id="cw-rx" class="primary" type="button">Empfang starten</button>
+        <button id="cw-prepare" type="button">Preset laden</button>
+      </div>
+      <label class="latch">
+        <input id="cw-rev" type="checkbox">
+        CW-R, seitenverkehrte Seite
+      </label>
+      <div class="level" title="Eingangspegel"><span id="cw-level"></span></div>
+      <p id="cw-rx-status" class="hint">Empfang aus.</p>
+      <div id="cw-log" class="rtty-term" aria-live="polite" aria-label="Dekodierter Text">
+        <p class="hint">Noch kein Text.</p>
+      </div>
+      <div id="cw-dials" class="chips"></div>
+    </div>
+    <form id="cw-form" class="panel">
+      <h2>Senden</h2>
+      <label class="grow">Meldung
+        <textarea id="cw-text" rows="4" maxlength="200" autocomplete="off" spellcheck="false" placeholder="Text, der als Morse gesendet wird"></textarea>
+      </label>
+      <div class="row">
+        <button id="cw-cq" type="button">CQ</button>
+        <button id="cw-send" class="primary" type="submit">Senden</button>
+        <button id="cw-stop" type="button" hidden>Stopp</button>
+      </div>
+      <p id="cw-tx-status" class="hint">Senden aus. Escape bricht ab.</p>
+    </form>
+  </section>
+
+  <section id="eq-view" class="ft8" hidden>
+    <div class="panel">
+      <h2>Equalizer</h2>
+      <p id="eq-note" class="hint">Der parametrische Mikrofon-Equalizer des FT-991 wirkt in LSB, USB und AM.</p>
+      <div class="row">
+        <button id="eq-read" type="button" disabled>Vom Funkgerät lesen</button>
+      </div>
+      <fieldset id="eq-fields" disabled>
+        <div class="ft8-fields">
+          <label>Mikrofonpegel
+            <input id="eq-mic" type="range" min="0" max="100" step="1" value="50">
+            <strong id="eq-mic-value">50</strong>
+          </label>
+          <label class="latch">
+            <input id="eq-on" type="checkbox">
+            Equalizer ein
+          </label>
+          <label class="latch" id="eq-proc-row">
+            <input id="eq-proc" type="checkbox">
+            Speech Processor
+          </label>
+          <label id="eq-pl-field">Processorpegel
+            <input id="eq-pl" type="range" min="0" max="100" step="1" value="35">
+            <strong id="eq-pl-value">35</strong>
+          </label>
+          <label id="eq-bpf-field">SSB-Bandbreite
+            <select id="eq-bpf"></select>
+          </label>
+        </div>
+        <canvas id="eq-curve" class="eq-curve" aria-label="Equalizer-Kurve"></canvas>
+        <div id="eq-bands"></div>
+      </fieldset>
+    </div>
+  </section>
+
+  <section id="audio-view" class="ft8" hidden>
+    <div class="panel">
+      <h2>Audio</h2>
+      <p id="audio-note" class="hint">Fünf Sprachspeicher im FT-991, jeder höchstens 20 Sekunden. Aufnehmen läuft über das Mikrofon des Funkgeräts und sendet dabei nicht. Anhören spielt im Lautsprecher ab. Senden gibt die gespeicherte Sprache über das Funkgerät aus. Nur LSB, USB, AM und FM. Menü 010 ist die Wiedergabe, Menü 011 der Sendepegel. Escape bricht ab.</p>
+      <div id="audio-levels" class="ft8-fields">
+        <label>Wiedergabe
+          <input id="audio-rx" type="range" min="0" max="100" step="1" value="50" disabled>
+          <strong id="audio-rx-value">50</strong>
+        </label>
+        <label>Sendepegel
+          <input id="audio-tx" type="range" min="0" max="100" step="1" value="50" disabled>
+          <strong id="audio-tx-value">50</strong>
+        </label>
+      </div>
+      <p id="audio-state" class="hint">Zuerst das Funkgerät verbinden.</p>
+      <div id="audio-list"></div>
+    </div>
+  </section>
+
+  <div class="hamlib-row">
+    <button id="hamlib" type="button">Hamlib lokal</button>
+    <label class="field" id="com-field" hidden>
+      <span>COM</span>
+      <select id="com"></select>
+    </label>
+  </div>
+
+  <details class="panel fold" open>
+    <summary>Anschluss</summary>
+    <ol>
+      <li data-i18n-html="help.1">USB-Kabel an die USB-Buchse auf der Rückseite. Den Yaesu-Treiber (Silicon Labs CP210x) installieren, falls Windows zwei Anschlüsse noch nicht anzeigt.</li>
+      <li data-i18n-html="help.2">Menü <strong>031 CAT RATE</strong> ist die USB-Geschwindigkeit, Menü <strong>029</strong> die der RS-232-Buchse. Die Seite probiert 4800 bis 38400 selbst. Menü <strong>033 CAT RTS</strong> darf auf ENABLE bleiben: ohne die Leitung RTS antwortet das Gerät nicht.</li>
+      <li data-i18n-html="help.3">Im Port-Dialog den Anschluss <strong>Enhanced</strong> wählen. „Standard“ ist nicht die CAT-Schnittstelle.</li>
+      <li data-i18n-html="help.4">Chrome, Edge, Opera oder ein anderer Chromium-Browser. Die Seite muss über <strong>http://localhost</strong> laufen, nicht als Datei. Firefox kann den Port nicht öffnen.</li>
+      <li data-i18n-html="help.5">Den Port darf nur ein Programm öffnen. Für WSJT-X „Hamlib lokal“ nutzen: in WSJT-X das Rig <strong>Hamlib NET rigctl</strong>, Netzwerk <strong>127.0.0.1:4532</strong>, PTT über CAT. Den seriellen Port dort nicht noch einmal öffnen.</li>
+      <li data-i18n-html="help.6">Senden nur mit Amateurfunkzulassung, passender Frequenz und angeschlossener Antenne. Vor dem Senden auf einer neuen Frequenz stimmt der Tuner ab und gibt dabei ein Trägersignal aus. Escape bricht ab.</li>
+      <li data-i18n-html="help.7">FT8, JTTY, RTTY, WSPR, CW und der Equalizer liegen in eigenen Reitern. Bei FT8, JTTY, RTTY und WSPR geht der Ton über die USB-Soundkarte. CW hört denselben Eingang ab und sendet über den Keyer des Funkgeräts. Der Equalizer stellt den Mikrofon-Equalizer des FT-991 für LSB, USB und AM ein. Audio nimmt Sprache in fünf Speicher des FT-991 auf und sendet sie wieder aus. Vorher WSJT-X beenden, damit Anschluss und Audio frei sind.</li>
+    </ol>
+    <p class="hint" data-i18n-html="help.run">Im Projektordner <code>.\start.ps1</code> ausführen. Die Seite liegt unter <code>http://127.0.0.1:8080</code>. Hamlib hört nur lokal: CAT für andere Programme auf <code>127.0.0.1:4532</code>, die Seite auf <code>127.0.0.1:4533</code>.</p>
+  </details>
+
+  <details class="panel fold">
+    <summary>CAT-Protokoll</summary>
+    <div id="log" class="log" aria-live="polite"></div>
+    <form id="raw-form" class="freq-form">
+      <label class="grow">
+        <span class="sr">CAT-Befehl</span>
+        <input id="raw" autocomplete="off" spellcheck="false" placeholder="FA; oder PC050" disabled>
+      </label>
+      <button id="raw-send" type="submit" disabled>Senden</button>
+    </form>
+  </details>
+
+  <script type="module" src="js/app.js?v=mode"></script>
+</body>
+</html>
